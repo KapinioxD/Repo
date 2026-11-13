@@ -13,6 +13,7 @@ lab4_postmortem:
   identified_flags:
     - "paymentFailure"
     - "productCatalogFailure"
+    - "recommendationCacheFailure"
 ---
 # Postmortem
 
