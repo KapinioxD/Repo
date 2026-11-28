@@ -5,11 +5,103 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 
-def load_sarif_from_paths(paths: list[Path]) -> list[dict[str, Any]]:
+TRIVY_CLASSES = {
+    "cve",
+    "ghsa",
+    "secret",
+    "misconfig",
+    "license",
+}
+
+
+def normalize_uri(raw_uri: str | None) -> str:
+    if not raw_uri:
+        return ""
+    s = unquote(str(raw_uri)).strip()
+    if s.startswith("file://"):
+        s = s[len("file://") :]
+        s = re.sub(r"^/+", "/", s)
+    s = s.replace("\\", "/")
+    while s.startswith("./"):
+        s = s[2:]
+    return s
+
+
+def anchor_to_root(path_str: str, root_name: str = "root") -> str:
+    if not path_str:
+        return ""
+    parts = [p for p in path_str.split("/") if p and p != "."]
+    if root_name in parts:
+        last_idx = len(parts) - 1 - parts[::-1].index(root_name)
+        rel_parts = parts[last_idx + 1 :]
+        return "/".join(rel_parts)
+    return "/".join(parts)
+
+
+def is_suppressed(result: dict[str, Any]) -> bool:
+    suppressions = result.get("suppressions")
+    if isinstance(suppressions, list) and len(suppressions) > 0:
+        return True
+    kind = result.get("kind")
+    if kind is not None and str(kind).lower() != "fail":
+        return True
+    return False
+
+
+def classify_rule(rule_id: str, result: dict[str, Any], rule_meta: dict[str, Any] | None = None) -> str:
+    tags: list[str] = []
+    for src in (rule_meta or {}, result):
+        props = src.get("properties") if isinstance(src, dict) else None
+        if isinstance(props, dict):
+            raw_tags = props.get("tags")
+            if isinstance(raw_tags, list):
+                tags.extend(str(t) for t in raw_tags)
+
+    lower_tags = [t.lower() for t in tags]
+    for cls in TRIVY_CLASSES:
+        if any(
+            t == cls
+            or t.endswith(f"/{cls}")
+            or t.endswith(f":{cls}")
+            or cls in re.split(r"[^a-z0-9_-]+", t)
+            for t in lower_tags
+        ):
+            return cls
+
+    cwe_matches: list[str] = []
+    for t in tags:
+        for m in re.findall(r"\bCWE-\d+\b", t, flags=re.IGNORECASE):
+            cwe_matches.append(m.upper())
+    for m in re.findall(
+        r"\bCWE-\d+\b",
+        f"{rule_id} {((result.get('message') or {}).get('text') or '')}",
+        flags=re.IGNORECASE,
+    ):
+        cwe_matches.append(m.upper())
+
+    if cwe_matches:
+        return ",".join(dict.fromkeys(cwe_matches))
+
+    return "other"
+
+
+def extract_rule_catalog(run: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    catalog: dict[str, dict[str, Any]] = {}
+    driver = (run.get("tool") or {}).get("driver") or {}
+    for rule in driver.get("rules") or []:
+        if isinstance(rule, dict) and rule.get("id"):
+            catalog[str(rule["id"])] = rule
+    return catalog
+
+
+def load_sarif_from_paths(paths: list[Path], root_name: str = "root") -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
     sarif_files: list[Path] = []
     for p in paths:
@@ -30,15 +122,23 @@ def load_sarif_from_paths(paths: list[Path]) -> list[dict[str, Any]]:
         data = json.loads(path.read_text(encoding="utf-8"))
         for run in data.get("runs", []):
             tool_name = path.stem
+            rule_catalog = extract_rule_catalog(run)
+
             for result in run.get("results", []):
-                rule_id = result.get("ruleId", "")
-                message = (result.get("message") or {}).get("text", "")
+                if is_suppressed(result):
+                    continue
+
+                rule_id = str(result.get("ruleId", ""))
+                message = str((result.get("message") or {}).get("text", ""))
+                rule_cls = classify_rule(rule_id, result, rule_catalog.get(rule_id))
                 locations = result.get("locations") or []
+
                 if not locations:
                     findings.append(
                         {
                             "scanner": tool_name,
                             "rule_id": rule_id,
+                            "rule_class": rule_cls,
                             "message": message,
                             "file": None,
                             "start_line": None,
@@ -46,31 +146,41 @@ def load_sarif_from_paths(paths: list[Path]) -> list[dict[str, Any]]:
                         }
                     )
                     continue
-                for loc in locations:
-                    phys = loc.get("physicalLocation") or {}
-                    artifact_uri = (
-                        (phys.get("artifactLocation") or {}).get("uri", "")
-                        .lstrip("./")
-                    )
-                    region = phys.get("region") or {}
-                    start_line = region.get("startLine")
-                    end_line = region.get("endLine") or start_line
-                    findings.append(
-                        {
-                            "scanner": tool_name,
-                            "rule_id": rule_id,
-                            "message": message,
-                            "file": artifact_uri,
-                            "start_line": start_line,
-                            "end_line": end_line,
-                        }
-                    )
+
+                first_loc = locations[0] if isinstance(locations[0], dict) else {}
+                phys = first_loc.get("physicalLocation") or {}
+                raw_uri = (phys.get("artifactLocation") or {}).get("uri")
+                if not raw_uri:
+                    continue
+
+                norm_uri = anchor_to_root(normalize_uri(raw_uri), root_name=root_name)
+                if not norm_uri:
+                    continue
+
+                region = phys.get("region") or {}
+                start_line = region.get("startLine")
+                if start_line is not None:
+                    start_line = int(start_line)
+                raw_end = region.get("endLine")
+                end_line = int(raw_end) if raw_end is not None else start_line
+
+                findings.append(
+                    {
+                        "scanner": tool_name,
+                        "rule_id": rule_id,
+                        "rule_class": rule_cls,
+                        "message": message,
+                        "file": norm_uri,
+                        "start_line": start_line,
+                        "end_line": end_line,
+                    }
+                )
     return findings
 
 
-def matches_defect(finding: dict[str, Any], defect: dict[str, Any]) -> bool:
-    f_file = (finding.get("file") or "").replace("\\", "/")
-    d_file = (defect.get("file") or "").replace("\\", "/")
+def matches_defect(finding: dict[str, Any], defect: dict[str, Any], root_name: str = "root") -> bool:
+    f_file = anchor_to_root(normalize_uri(finding.get("file")), root_name=root_name)
+    d_file = anchor_to_root(normalize_uri(defect.get("file")), root_name=root_name)
     if not f_file or not d_file:
         return False
     if (
@@ -82,22 +192,30 @@ def matches_defect(finding: dict[str, Any], defect: dict[str, Any]) -> bool:
 
     pkg = defect.get("package")
     if pkg:
-        blob = f"{finding.get('rule_id', '')} {finding.get('message', '')}".lower()
-        return pkg.lower() in blob
+        blob = f"{finding.get('rule_id', '')} {finding.get('rule_class', '')} {finding.get('message', '')}".lower()
+        return str(pkg).lower() in blob
 
     start = defect.get("start_line")
-    end = defect.get("end_line") or start
-    f_start = finding.get("start_line")
-    f_end = finding.get("end_line") or f_start
-    if start is None or f_start is None:
+    end = defect.get("end_line")
+    if start is None:
         return True
-    return not (f_end < start or f_start > end)
+    start_i = int(start)
+    end_i = int(end) if end is not None else start_i
+
+    f_start = finding.get("start_line")
+    if f_start is None:
+        return True
+    f_start_i = int(f_start)
+    f_end_raw = finding.get("end_line")
+    f_end_i = int(f_end_raw) if f_end_raw is not None else f_start_i
+
+    return not (f_end_i < start_i or f_start_i > end_i)
 
 
 def in_target_scope(finding: dict[str, Any], set_prefix: str | None) -> bool:
     if not set_prefix:
         return True
-    f_file = (finding.get("file") or "").replace("\\", "/").lstrip("./")
+    f_file = normalize_uri(finding.get("file"))
     if not f_file:
         return False
     return f_file.startswith(set_prefix)
@@ -135,7 +253,7 @@ def parse_args() -> argparse.Namespace:
         "--output",
         dest="out_path",
         type=Path,
-        default=Path("bakeoff.json"),
+        default=None,
     )
     parser.add_argument(
         "sarif_paths",
@@ -155,6 +273,27 @@ def resolve_path(p: Path, root: Path) -> Path:
     return root / p
 
 
+def write_report_safely(serialized: str, out_arg: Path | None, root: Path) -> None:
+    candidates: list[Path] = []
+    if out_arg is not None:
+        candidates.append(out_arg if out_arg.is_absolute() else (Path.cwd() / out_arg))
+    else:
+        env_out = os.environ.get("BAKEOFF_OUT") or os.environ.get("OUTPUT_PATH")
+        if env_out:
+            candidates.append(Path(env_out))
+        candidates.append(Path.cwd() / "bakeoff.json")
+        candidates.append(root / "bakeoff.json")
+        candidates.append(Path("/tmp/bakeoff.json"))
+
+    for target in candidates:
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(serialized + "\n", encoding="utf-8")
+            return
+        except OSError:
+            continue
+
+
 def main() -> None:
     args = parse_args()
     root = Path(__file__).resolve().parent
@@ -166,14 +305,18 @@ def main() -> None:
     if args.sarif_paths:
         inputs.extend(resolve_path(p, root) for p in args.sarif_paths)
     if not inputs:
-        inputs.append(root / "bakeoff" / "sarif")
+        default_sarif = root / "bakeoff" / "sarif"
+        if default_sarif.exists():
+            inputs.append(default_sarif)
+        elif (Path.cwd() / "bakeoff" / "sarif").exists():
+            inputs.append(Path.cwd() / "bakeoff" / "sarif")
 
     labels_data = json.loads(labels_path.read_text(encoding="utf-8"))
     defects: list[dict[str, Any]] = labels_data.get("defects", [])
     num_defects = len(defects)
 
     defect_files = [
-        (d.get("file") or "").replace("\\", "/").lstrip("./")
+        anchor_to_root(normalize_uri(d.get("file")))
         for d in defects
         if d.get("file")
     ]
@@ -193,22 +336,23 @@ def main() -> None:
     tools: dict[str, Any] = {}
 
     for scanner in scanners:
-        s_findings = [(idx, f) for idx, f in enumerate(findings) if f["scanner"] == scanner]
+        s_findings = [f for f in findings if f["scanner"] == scanner]
         matched_defects: set[str] = set()
         unique_unmatched_keys: set[tuple[Any, ...]] = set()
 
-        for _, f in s_findings:
+        for f in s_findings:
             hit_any = False
             for d in defects:
                 if matches_defect(f, d):
-                    matched_defects.add(d.get("id", ""))
+                    matched_defects.add(str(d.get("id", "")))
                     hit_any = True
             if not hit_any and in_target_scope(f, set_prefix):
                 key = (
-                    (f.get("file") or "").replace("\\", "/"),
+                    f.get("file"),
                     f.get("start_line"),
                     f.get("end_line"),
                     f.get("rule_id"),
+                    f.get("rule_class"),
                 )
                 unique_unmatched_keys.add(key)
 
@@ -227,8 +371,7 @@ def main() -> None:
     }
 
     serialized = json.dumps(report, indent=2)
-    if args.out_path == Path("bakeoff.json") or args.out_path.resolve() == (root / "bakeoff.json").resolve():
-        (root / "bakeoff.json").write_text(serialized + "\n", encoding="utf-8")
+    write_report_safely(serialized, args.out_path, root)
     print(serialized)
 
 
