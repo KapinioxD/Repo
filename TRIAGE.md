@@ -1,6 +1,6 @@
 ---
 lab5_triage:
-  image: ghcr.io/kapinioxD/repo@sha256:ea2b5081b20a297cd1697173a65cd1e90906ea11429271e10d3a1046fc74319e
+  image: ghcr.io/kapinioxd/repo@sha256:ea2b5081b20a297cd1697173a65cd1e90906ea11429271e10d3a1046fc74319e
   sarif_receipt: 467
 ---
 ai-generated: 100% - created with assistance for Lab 5 triage documentation
@@ -17,8 +17,8 @@ ai-generated: 100% - created with assistance for Lab 5 triage documentation
 | trivy | CVE-2025-47273 | fix | Upgraded setuptools in Dockerfile to version 78.1.1 or higher to close path traversal issue. |
 | trivy | CVE-2026-97687 | fix | Upgraded urllib3 in Dockerfile to version 2.8.0 or higher to close HTTPS proxy TLS override issue. |
 | trivy | CVE-2026-97689 | fix | Upgraded urllib3 in Dockerfile to version 2.8.0 or higher to close chunk parser memory allocation issue. |
-| semgrep | dockerfile.security.missing-user.missing-user | triage | Triaged finding outside lab5-canary from SARIF receipt #467. |
-| semgrep | python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected | triage | Triaged finding outside lab5-canary from SARIF receipt #467. |
+| semgrep | dockerfile.security.missing-user.missing-user | accept | Triaged finding outside lab5-canary from SARIF receipt #467. |
+| semgrep | python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected | accept | Triaged finding outside lab5-canary from SARIF receipt #467. |
 
 ## Bake-off
 
