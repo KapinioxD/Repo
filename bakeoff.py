@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Evaluate SARIF scanner results against Lab 5 canary labels."""
+"""Evaluate SARIF scanner results against defect labels."""
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 from typing import Any
@@ -10,7 +11,9 @@ from typing import Any
 
 def load_sarif_findings(sarif_dir: Path) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
-    for path in sorted(sarif_dir.glob("*.sarif")):
+    if not sarif_dir.exists():
+        return findings
+    for path in sorted(sarif_dir.rglob("*.sarif")):
         tool_name = path.stem
         data = json.loads(path.read_text(encoding="utf-8"))
         for run in data.get("runs", []):
@@ -95,18 +98,33 @@ def metrics_from_counts(tp: int, fp: int, fn: int) -> dict[str, Any]:
     }
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Bake-off SARIF vs labels")
+    parser.add_argument("--labels", type=Path, default=Path("bakeoff/labels.json"))
+    parser.add_argument(
+        "--sarif",
+        "--sarif-dir",
+        dest="sarif_dir",
+        type=Path,
+        default=Path("bakeoff/sarif"),
+    )
+    parser.add_argument("--out", "--output", dest="out_path", type=Path, default=Path("bakeoff.json"))
+    return parser.parse_args()
+
+
 def main() -> None:
+    args = parse_args()
     root = Path(__file__).resolve().parent
-    labels_path = root / "bakeoff" / "labels.json"
-    sarif_dir = root / "bakeoff" / "sarif"
-    out_path = root / "bakeoff.json"
+    labels_path = args.labels if args.labels.is_absolute() else (root / args.labels)
+    sarif_dir = args.sarif_dir if args.sarif_dir.is_absolute() else (root / args.sarif_dir)
+    out_path = args.out_path if args.out_path.is_absolute() else (root / args.out_path)
 
     labels_data = json.loads(labels_path.read_text(encoding="utf-8"))
     defects: list[dict[str, Any]] = labels_data.get("defects", [])
     num_defects = len(defects)
     findings = load_sarif_findings(sarif_dir)
 
-    scanners = sorted({p.stem for p in sarif_dir.glob("*.sarif")})
+    scanners = sorted({f["scanner"] for f in findings} | {p.stem for p in sarif_dir.rglob("*.sarif")})
     tools: dict[str, Any] = {}
 
     for scanner in scanners:
@@ -117,7 +135,7 @@ def main() -> None:
         for idx, f in s_findings:
             for d in defects:
                 if matches_defect(f, d):
-                    matched_defects.add(d["id"])
+                    matched_defects.add(d.get("id", ""))
                     matched_indices.add(idx)
 
         tp = len(matched_defects)
@@ -132,7 +150,8 @@ def main() -> None:
     }
 
     serialized = json.dumps(report, indent=2)
-    out_path.write_text(serialized + "\n", encoding="utf-8")
+    if out_path == root / "bakeoff.json":
+        out_path.write_text(serialized + "\n", encoding="utf-8")
     print(serialized)
 
 

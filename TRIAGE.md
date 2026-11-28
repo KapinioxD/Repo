@@ -1,7 +1,7 @@
 ---
 lab5_triage:
   image: ghcr.io/kapinioxd/repo@sha256:ea2b5081b20a297cd1697173a65cd1e90906ea11429271e10d3a1046fc74319e
-  sarif_receipt: <wpisz_receipt_z_issue_467_lub_usun_jesli_brak>
+  sarif_receipt: 467
 ---
 ai-generated: 100% - created with assistance for Lab 5 triage documentation
 
