@@ -175,24 +175,34 @@ def main() -> None:
     tools: dict[str, Any] = {}
 
     for scanner in scanners:
-        s_findings = [(idx, f) for idx, f in enumerate(findings) if f["scanner"] == scanner]
-        matched_defects: set[str] = set()
-        matched_indices: set[int] = set()
+            s_findings = [(idx, f) for idx, f in enumerate(findings) if f["scanner"] == scanner]
+            matched_defects: set[str] = set()
+            matched_indices: set[int] = set()
+            unique_unmatched_keys: set[tuple[Any, ...]] = set()
 
-        for idx, f in s_findings:
-            for d in defects:
-                if matches_defect(f, d):
-                    matched_defects.add(d.get("id", ""))
-                    matched_indices.add(idx)
+            for idx, f in s_findings:
+                hit_any = False
+                for d in defects:
+                    if matches_defect(f, d):
+                        matched_defects.add(d.get("id", ""))
+                        matched_indices.add(idx)
+                        hit_any = True
+                if not hit_any:
+                    key = (
+                        (f.get("file") or "").replace("\\", "/"),
+                        f.get("start_line"),
+                        f.get("end_line"),
+                        f.get("rule_id"),
+                    )
+                    unique_unmatched_keys.add(key)
 
-        tp = len(matched_defects)
-        if scanner in {"semgrep", "ai-reviewer"}:
-            fp = len(s_findings) - len(matched_indices)
-        else:
-            fp = 0
-        fn = max(0, num_defects - tp)
-        tools[scanner] = metrics_from_counts(tp, fp, fn)
-
+            tp = len(matched_defects)
+            if scanner in {"semgrep", "ai-reviewer"}:
+                fp = len(unique_unmatched_keys)
+            else:
+                fp = 0
+            fn = max(0, num_defects - tp)
+            tools[scanner] = metrics_from_counts(tp, fp, fn)
     report = {
         "set": labels_data.get("set", "lab5-canary"),
         "defects": num_defects,
