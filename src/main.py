@@ -284,3 +284,9 @@ async def kb_search(q: Optional[str] = None):
 @app.get("/metrics")
 async def get_metrics():
     return Response(content=generate_latest(), media_type="text/plain")
+
+async def error_response(status_code: int, code: str, message: str):
+    return JSONResponse(
+        status_code=status_code,
+        content={"error": {"code": code, "message": message}},
+    )    
