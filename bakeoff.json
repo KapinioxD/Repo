@@ -1,38 +1,8 @@
 {
   "set": "lab5-canary",
-  "total_defects": 11,
-  "total_sarif_findings": 67,
-  "summary": {
-    "matched_defect_ids": [
-      "A01",
-      "A02",
-      "A10",
-      "A14",
-      "C02",
-      "C06",
-      "C07",
-      "D06",
-      "D07"
-    ],
-    "missed_defect_ids": [
-      "A12",
-      "A16"
-    ],
-    "tp": 9,
-    "fp": 2,
-    "fn": 2,
-    "precision": 0.8182,
-    "recall": 0.8182,
-    "f1": 0.8182
-  },
-  "scanners": {
+  "defects": 11,
+  "tools": {
     "gitleaks": {
-      "total_findings": 3,
-      "matched_defect_ids": [
-        "C02",
-        "C06",
-        "C07"
-      ],
       "tp": 3,
       "fp": 0,
       "fn": 8,
@@ -41,11 +11,6 @@
       "f1": 0.4285
     },
     "grype": {
-      "total_findings": 13,
-      "matched_defect_ids": [
-        "D06",
-        "D07"
-      ],
       "tp": 2,
       "fp": 0,
       "fn": 9,
@@ -54,11 +19,6 @@
       "f1": 0.3077
     },
     "osv-scanner": {
-      "total_findings": 26,
-      "matched_defect_ids": [
-        "D06",
-        "D07"
-      ],
       "tp": 2,
       "fp": 0,
       "fn": 9,
@@ -67,16 +27,6 @@
       "f1": 0.3077
     },
     "semgrep": {
-      "total_findings": 10,
-      "matched_defect_ids": [
-        "A01",
-        "A02",
-        "A10",
-        "A14",
-        "C02",
-        "C06",
-        "C07"
-      ],
       "tp": 7,
       "fp": 2,
       "fn": 4,
@@ -85,13 +35,6 @@
       "f1": 0.7
     },
     "trivy": {
-      "total_findings": 15,
-      "matched_defect_ids": [
-        "C02",
-        "C07",
-        "D06",
-        "D07"
-      ],
       "tp": 4,
       "fp": 0,
       "fn": 7,
