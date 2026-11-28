@@ -1,3 +1,4 @@
+# ai-disclosure: assisted by AI during Lab 5 implementation and verification
 rules:
   - id: httpx-client-usage
     languages:

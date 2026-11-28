@@ -1,3 +1,4 @@
+# ai-disclosure: assisted by AI during Lab 5 implementation and verification
 #!/usr/bin/env python3
 """Evaluate SARIF scanner results against defect labels."""
 
