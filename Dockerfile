@@ -1,7 +1,10 @@
 FROM python:3.13-slim
 WORKDIR /app
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip install --no-cache-dir --upgrade "msgpack>=1.2.3" "setuptools>=78.1.1" "urllib3>=2.8.0" \
+    && pip uninstall -y pip
 COPY src/ /app/src/
 COPY specs/ /app/specs/
 ENV PYTHONPATH=/app
