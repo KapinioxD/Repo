@@ -1,0 +1,17 @@
+rules:
+  - id: httpx-client-usage
+    languages:
+      - python
+    severity: WARNING
+    message: Review outgoing HTTP calls with httpx for explicit timeouts and URL validation.
+    pattern-either:
+      - pattern: httpx.AsyncClient(...)
+      - pattern: httpx.Client(...)
+      - pattern: httpx.get(...)
+      - pattern: httpx.post(...)
+  - id: env-default-config
+    languages:
+      - python
+    severity: INFO
+    message: Environment variable fallback default configured; verify sensitive values are not defaulted.
+    pattern: os.getenv($KEY, $DEFAULT)
