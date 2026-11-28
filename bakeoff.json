@@ -28,11 +28,11 @@
     },
     "semgrep": {
       "tp": 7,
-      "fp": 2,
+      "fp": 0,
       "fn": 4,
-      "precision": 0.7778,
+      "precision": 1.0,
       "recall": 0.6364,
-      "f1": 0.7
+      "f1": 0.7778
     },
     "trivy": {
       "tp": 4,

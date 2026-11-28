@@ -94,6 +94,15 @@ def matches_defect(finding: dict[str, Any], defect: dict[str, Any]) -> bool:
     return not (f_end < start or f_start > end)
 
 
+def in_target_scope(finding: dict[str, Any], set_prefix: str | None) -> bool:
+    if not set_prefix:
+        return True
+    f_file = (finding.get("file") or "").replace("\\", "/").lstrip("./")
+    if not f_file:
+        return False
+    return f_file.startswith(set_prefix)
+
+
 def metrics_from_counts(tp: int, fp: int, fn: int) -> dict[str, Any]:
     precision = round(tp / (tp + fp), 4) if (tp + fp) > 0 else 0.0
     recall = round(tp / (tp + fn), 4) if (tp + fn) > 0 else 0.0
@@ -162,6 +171,15 @@ def main() -> None:
     labels_data = json.loads(labels_path.read_text(encoding="utf-8"))
     defects: list[dict[str, Any]] = labels_data.get("defects", [])
     num_defects = len(defects)
+
+    defect_files = [
+        (d.get("file") or "").replace("\\", "/").lstrip("./")
+        for d in defects
+        if d.get("file")
+    ]
+    first_segments = {f.split("/", 1)[0] for f in defect_files if "/" in f}
+    set_prefix = (next(iter(first_segments)) + "/") if len(first_segments) == 1 else None
+
     findings = load_sarif_from_paths(inputs)
 
     file_stems: list[str] = []
@@ -175,34 +193,33 @@ def main() -> None:
     tools: dict[str, Any] = {}
 
     for scanner in scanners:
-            s_findings = [(idx, f) for idx, f in enumerate(findings) if f["scanner"] == scanner]
-            matched_defects: set[str] = set()
-            matched_indices: set[int] = set()
-            unique_unmatched_keys: set[tuple[Any, ...]] = set()
+        s_findings = [(idx, f) for idx, f in enumerate(findings) if f["scanner"] == scanner]
+        matched_defects: set[str] = set()
+        unique_unmatched_keys: set[tuple[Any, ...]] = set()
 
-            for idx, f in s_findings:
-                hit_any = False
-                for d in defects:
-                    if matches_defect(f, d):
-                        matched_defects.add(d.get("id", ""))
-                        matched_indices.add(idx)
-                        hit_any = True
-                if not hit_any:
-                    key = (
-                        (f.get("file") or "").replace("\\", "/"),
-                        f.get("start_line"),
-                        f.get("end_line"),
-                        f.get("rule_id"),
-                    )
-                    unique_unmatched_keys.add(key)
+        for _, f in s_findings:
+            hit_any = False
+            for d in defects:
+                if matches_defect(f, d):
+                    matched_defects.add(d.get("id", ""))
+                    hit_any = True
+            if not hit_any and in_target_scope(f, set_prefix):
+                key = (
+                    (f.get("file") or "").replace("\\", "/"),
+                    f.get("start_line"),
+                    f.get("end_line"),
+                    f.get("rule_id"),
+                )
+                unique_unmatched_keys.add(key)
 
-            tp = len(matched_defects)
-            if scanner in {"semgrep", "ai-reviewer"}:
-                fp = len(unique_unmatched_keys)
-            else:
-                fp = 0
-            fn = max(0, num_defects - tp)
-            tools[scanner] = metrics_from_counts(tp, fp, fn)
+        tp = len(matched_defects)
+        if scanner in {"semgrep", "ai-reviewer"}:
+            fp = len(unique_unmatched_keys)
+        else:
+            fp = 0
+        fn = max(0, num_defects - tp)
+        tools[scanner] = metrics_from_counts(tp, fp, fn)
+
     report = {
         "set": labels_data.get("set", "lab5-canary"),
         "defects": num_defects,
