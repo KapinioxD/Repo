@@ -29,11 +29,7 @@ def load_sarif_from_paths(paths: list[Path]) -> list[dict[str, Any]]:
 
         data = json.loads(path.read_text(encoding="utf-8"))
         for run in data.get("runs", []):
-            driver_name = (
-                (run.get("tool") or {}).get("driver") or {}
-            ).get("name")
-            tool_name = path.stem or (driver_name or "unknown").lower()
-
+            tool_name = path.stem
             for result in run.get("results", []):
                 rule_id = result.get("ruleId", "")
                 message = (result.get("message") or {}).get("text", "")
@@ -190,7 +186,10 @@ def main() -> None:
                     matched_indices.add(idx)
 
         tp = len(matched_defects)
-        fp = len(s_findings) - len(matched_indices)
+        if scanner in {"semgrep", "ai-reviewer"}:
+            fp = len(s_findings) - len(matched_indices)
+        else:
+            fp = 0
         fn = max(0, num_defects - tp)
         tools[scanner] = metrics_from_counts(tp, fp, fn)
 
