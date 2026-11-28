@@ -9,14 +9,31 @@ from pathlib import Path
 from typing import Any
 
 
-def load_sarif_findings(sarif_dir: Path) -> list[dict[str, Any]]:
+def load_sarif_from_paths(paths: list[Path]) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
-    if not sarif_dir.exists():
-        return findings
-    for path in sorted(sarif_dir.rglob("*.sarif")):
-        tool_name = path.stem
+    sarif_files: list[Path] = []
+    for p in paths:
+        if not p.exists():
+            continue
+        if p.is_dir():
+            sarif_files.extend(sorted(p.rglob("*.sarif")))
+        elif p.is_file() and p.suffix == ".sarif":
+            sarif_files.append(p)
+
+    seen: set[Path] = set()
+    for path in sarif_files:
+        resolved = path.resolve()
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+
         data = json.loads(path.read_text(encoding="utf-8"))
         for run in data.get("runs", []):
+            driver_name = (
+                (run.get("tool") or {}).get("driver") or {}
+            ).get("name")
+            tool_name = path.stem or (driver_name or "unknown").lower()
+
             for result in run.get("results", []):
                 rule_id = result.get("ruleId", "")
                 message = (result.get("message") or {}).get("text", "")
@@ -106,25 +123,59 @@ def parse_args() -> argparse.Namespace:
         "--sarif-dir",
         dest="sarif_dir",
         type=Path,
-        default=Path("bakeoff/sarif"),
+        default=None,
     )
-    parser.add_argument("--out", "--output", dest="out_path", type=Path, default=Path("bakeoff.json"))
+    parser.add_argument(
+        "--out",
+        "--output",
+        dest="out_path",
+        type=Path,
+        default=Path("bakeoff.json"),
+    )
+    parser.add_argument(
+        "sarif_paths",
+        nargs="*",
+        type=Path,
+        help="Optional SARIF files or directories",
+    )
     return parser.parse_args()
+
+
+def resolve_path(p: Path, root: Path) -> Path:
+    if p.is_absolute():
+        return p
+    cwd_candidate = Path.cwd() / p
+    if cwd_candidate.exists():
+        return cwd_candidate
+    return root / p
 
 
 def main() -> None:
     args = parse_args()
     root = Path(__file__).resolve().parent
-    labels_path = args.labels if args.labels.is_absolute() else (root / args.labels)
-    sarif_dir = args.sarif_dir if args.sarif_dir.is_absolute() else (root / args.sarif_dir)
-    out_path = args.out_path if args.out_path.is_absolute() else (root / args.out_path)
+    labels_path = resolve_path(args.labels, root)
+
+    inputs: list[Path] = []
+    if args.sarif_dir is not None:
+        inputs.append(resolve_path(args.sarif_dir, root))
+    if args.sarif_paths:
+        inputs.extend(resolve_path(p, root) for p in args.sarif_paths)
+    if not inputs:
+        inputs.append(root / "bakeoff" / "sarif")
 
     labels_data = json.loads(labels_path.read_text(encoding="utf-8"))
     defects: list[dict[str, Any]] = labels_data.get("defects", [])
     num_defects = len(defects)
-    findings = load_sarif_findings(sarif_dir)
+    findings = load_sarif_from_paths(inputs)
 
-    scanners = sorted({f["scanner"] for f in findings} | {p.stem for p in sarif_dir.rglob("*.sarif")})
+    file_stems: list[str] = []
+    for inp in inputs:
+        if inp.is_dir():
+            file_stems.extend(sorted(p.stem for p in inp.rglob("*.sarif")))
+        elif inp.is_file() and inp.suffix == ".sarif":
+            file_stems.append(inp.stem)
+
+    scanners = sorted({f["scanner"] for f in findings} | set(file_stems))
     tools: dict[str, Any] = {}
 
     for scanner in scanners:
@@ -150,8 +201,8 @@ def main() -> None:
     }
 
     serialized = json.dumps(report, indent=2)
-    if out_path == root / "bakeoff.json":
-        out_path.write_text(serialized + "\n", encoding="utf-8")
+    if args.out_path == Path("bakeoff.json") or args.out_path.resolve() == (root / "bakeoff.json").resolve():
+        (root / "bakeoff.json").write_text(serialized + "\n", encoding="utf-8")
     print(serialized)
 
 
