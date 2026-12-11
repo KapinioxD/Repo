@@ -1,0 +1,102 @@
+# ai-generated: 35% - added nginx shadow upstream (R-29) and AI disclosure header on course release compose template
+name: svcdesk-release
+
+x-svcdesk: &svcdesk
+  environment:
+    KB_INDEX_URL: http://kb-index:8080
+    SVCDESK_BUCKETS: "0.005,0.01,0.025,0.05,0.075,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.75,1,2.5,5"
+  depends_on:
+    kb-index:
+      condition: service_started
+  restart: unless-stopped
+
+services:
+  edge:
+    image: caddy:2.11.4
+    ports:
+      - "${RELEASE_PORT:-8080}:8080"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    depends_on: [svcdesk-stable, svcdesk-canary, shadow]
+
+  svcdesk-stable:
+    <<: *svcdesk
+    image: ghcr.io/swasik/svcdesk-v2-seeded:2.0.0
+
+  svcdesk-canary:
+    <<: *svcdesk
+    image: ${CANARY_IMAGE:-ghcr.io/swasik/svcdesk-v2-seeded:2.0.0}
+
+  shadow:
+    image: nginx:1.30.5-alpine
+    configs:
+      - source: shadow_nginx
+        target: /etc/nginx/conf.d/default.conf
+    depends_on: [svcdesk-stable, svcdesk-canary]
+
+  kb-index:
+    image: ghcr.io/swasik/seeded-toxic:2026
+    environment:
+      SEEDED_TOXIC_LOGIN: kapinioxd
+
+  prometheus:
+    image: prom/prometheus:v3.15.0
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    configs:
+      - source: prometheus
+        target: /etc/prometheus/prometheus.yml
+
+configs:
+  caddyfile:
+    content: |
+      {
+        admin 0.0.0.0:2019
+      }
+      :8080 {
+        reverse_proxy svcdesk-stable:8080 svcdesk-canary:8080 shadow:80 {
+          lb_policy weighted_round_robin 100 0 0
+        }
+      }
+  shadow_nginx:
+    content: |
+      server {
+        listen 80;
+        resolver 127.0.0.11 valid=5s ipv6=off;
+        keepalive_timeout 0;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+
+        location / {
+          mirror /mirror_canary;
+          mirror_request_body on;
+          set $$stable_upstream http://svcdesk-stable:8080;
+          proxy_pass $$stable_upstream;
+          proxy_connect_timeout 2s;
+          proxy_read_timeout 5s;
+          proxy_send_timeout 5s;
+        }
+
+        location = /mirror_canary {
+          internal;
+          set $$canary_upstream http://svcdesk-canary:8080;
+          proxy_pass $$canary_upstream$$request_uri;
+          proxy_connect_timeout 500ms;
+          proxy_read_timeout 800ms;
+          proxy_send_timeout 500ms;
+          proxy_ignore_client_abort on;
+        }
+      }
+  prometheus:
+    content: |
+      global:
+        scrape_interval: 5s
+        evaluation_interval: 5s
+      scrape_configs:
+        - job_name: svcdesk
+          static_configs:
+            - targets: ["svcdesk-stable:8080"]
+              labels: {track: stable}
+            - targets: ["svcdesk-canary:8080"]
+              labels: {track: canary}
