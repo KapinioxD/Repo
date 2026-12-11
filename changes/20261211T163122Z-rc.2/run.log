@@ -1,0 +1,59 @@
+16:31:22 candidate itsmlab.local/lab6-candidate:0c0db3e7a8b2, stable ghcr.io/swasik/svcdesk-v2-seeded:2.0.0, strategy canary
+16:31:22 config: SLO window 28d; availability 0.995 (max burn 12); latency 0.99 under 0.3s (max burn 10); min_requests 120; interval 5s; timeout 165s; steps 10 30 70 % for 25 20 15 s
+16:31:22 Prometheus http://prometheus:9090; Caddy admin http://edge:2019
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Recreate 
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Recreated 
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Starting 
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Started 
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Waiting 
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Healthy 
+16:31:23 svcdesk-canary runs itsmlab.local/lab6-candidate:0c0db3e7a8b2
+16:31:23 action [closed-loop] start svcdesk-canary with candidate itsmlab.local/lab6-candidate:0c0db3e7a8b2 at weight 0
+16:31:23 Prometheus: canary target up = 1
+16:31:23 action [read-only] read canary target up status from Prometheus
+16:31:23 weights now 0 0 100
+16:31:23 action [closed-loop] enable shadow mirroring via nginx (weights 0/0/100)
+16:31:28 shadow(nginx): no canary search data yet (poll #1, elapsed 5s)
+16:31:28 action [read-only] poll canary search count on shadow(nginx): no data yet
+16:31:33 shadow(nginx): no canary search data yet (poll #2, elapsed 10s)
+16:31:33 action [read-only] poll canary search count on shadow(nginx): no data yet
+16:31:38 shadow(nginx): elapsed=15s/10s req=468.88379999999995 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:31:38 action [read-only] evaluate canary SLIs on shadow(nginx): req=468.88379999999995, err_share=0, slow_share=0
+16:31:38 shadow(nginx) passed (req=468.88379999999995, err_share=0, slow_share=0)
+16:31:38 weights now 90 10 0
+16:31:38 action [closed-loop] set traffic weights to 90/10/0 for canary step 1
+16:31:43 step 1 (10%): elapsed=5s/25s req=400 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:31:43 action [read-only] evaluate canary SLIs on step 1 (10%): req=400, err_share=0, slow_share=0
+16:31:48 step 1 (10%): elapsed=10s/25s req=176 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:31:48 action [read-only] evaluate canary SLIs on step 1 (10%): req=176, err_share=0, slow_share=0
+16:31:53 step 1 (10%): elapsed=15s/25s req=162 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:31:53 action [read-only] evaluate canary SLIs on step 1 (10%): req=162, err_share=0, slow_share=0
+16:31:58 step 1 (10%): elapsed=20s/25s req=170.66666666666666 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:31:58 action [read-only] evaluate canary SLIs on step 1 (10%): req=170.66666666666666, err_share=0, slow_share=0
+16:32:03 step 1 (10%): elapsed=25s/25s req=185 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:32:03 action [read-only] evaluate canary SLIs on step 1 (10%): req=185, err_share=0, slow_share=0
+16:32:03 step 1 (10%) passed (req=185, err_share=0, slow_share=0)
+16:32:03 weights now 70 30 0
+16:32:03 action [closed-loop] set traffic weights to 70/30/0 for canary step 2
+16:32:09 step 2 (30%): elapsed=5s/20s req=40 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:32:09 action [read-only] evaluate canary SLIs on step 2 (30%): req=40, err_share=0, slow_share=0
+16:32:14 step 2 (30%): elapsed=11s/20s req=110.02200440088016 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:32:14 action [read-only] evaluate canary SLIs on step 2 (30%): req=110.02200440088016, err_share=0, slow_share=0
+16:32:19 step 2 (30%): elapsed=16s/20s req=170.68942525670087 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:32:19 action [read-only] evaluate canary SLIs on step 2 (30%): req=170.68942525670087, err_share=0, slow_share=0
+16:32:24 step 2 (30%): elapsed=21s/20s req=231.02310231023108 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:32:24 action [read-only] evaluate canary SLIs on step 2 (30%): req=231.02310231023108, err_share=0, slow_share=0
+16:32:24 step 2 (30%) passed (req=231.02310231023108, err_share=0, slow_share=0)
+16:32:24 weights now 30 70 0
+16:32:24 action [closed-loop] set traffic weights to 30/70/0 for canary step 3
+16:32:29 step 3 (70%): elapsed=5s/15s req=199.99999999999994 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:32:29 action [read-only] evaluate canary SLIs on step 3 (70%): req=199.99999999999994, err_share=0, slow_share=0
+16:32:34 step 3 (70%): elapsed=10s/15s req=279.99999999999994 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:32:34 action [read-only] evaluate canary SLIs on step 3 (70%): req=279.99999999999994, err_share=0, slow_share=0
+16:32:39 step 3 (70%): elapsed=15s/15s req=418.49999999999994 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:32:39 action [read-only] evaluate canary SLIs on step 3 (70%): req=418.49999999999994, err_share=0, slow_share=0
+16:32:39 step 3 (70%) passed (req=418.49999999999994, err_share=0, slow_share=0)
+16:32:39 weights now 0 100 0
+16:32:39 action [closed-loop] promote candidate by setting traffic weights to 0/100/0 (stable/canary/shadow)
+16:32:39 record: /tmp/itsmlab6-zrv0neic/run-2-rc.2/record/CHANGE.md
+16:32:39 outcome: promoted - shadow and all canary steps passed within availability and latency burn thresholds (77 s)

@@ -1,8 +1,9 @@
 # itsmlab.yaml - read by the checker (itsmlab) and by the wrappers itsmlab.sh / itsmlab.ps1.
-lab: 5
+lab: 6
 baselines:
-  lab3: student
+  lab3: checkpoint
 repository: "KapinioxD/Repo"
 login: "KapinioxD"
 submissions_repo: swasik/itsm-2026-submissions
 checker_image: ghcr.io/swasik/itsmlab:2026
+baselines: {lab3: checkpoint, lab4: checkpoint}

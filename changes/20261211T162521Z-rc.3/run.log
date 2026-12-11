@@ -1,0 +1,25 @@
+16:25:21 candidate itsmlab.local/lab6-candidate:f7a4f91c0599, stable ghcr.io/swasik/svcdesk-v2-seeded:2.0.0, strategy canary
+16:25:21 config: SLO window 28d; availability 0.995 (max burn 12); latency 0.99 under 0.3s (max burn 10); min_requests 120; interval 5s; timeout 165s; steps 10 30 70 % for 30 25 20 s
+16:25:21 Prometheus http://prometheus:9090; Caddy admin http://edge:2019
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Recreate 
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Recreated 
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Starting 
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Started 
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Waiting 
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Healthy 
+16:25:22 svcdesk-canary runs itsmlab.local/lab6-candidate:f7a4f91c0599
+16:25:22 action [closed-loop] start svcdesk-canary with candidate itsmlab.local/lab6-candidate:f7a4f91c0599 at weight 0
+16:25:22 Prometheus: canary target up = 1
+16:25:22 action [read-only] read canary target up status from Prometheus
+16:25:22 weights now 90 10
+16:25:22 action [closed-loop] set traffic weights to 90/10 for canary step 1
+16:25:27 step 1 (10%): no canary search data yet (poll #1, elapsed 5s)
+16:25:27 action [read-only] poll canary search count on step 1 (10%): no data yet
+16:25:32 step 1 (10%): no canary search data yet (poll #2, elapsed 10s)
+16:25:32 action [read-only] poll canary search count on step 1 (10%): no data yet
+16:25:37 step 1 (10%): elapsed=15s/30s req=34.2114 err_share=0 (max=0.06) slow_share=0.3684210526 (max=0.1)
+16:25:37 action [read-only] evaluate canary SLIs at 10%: req=34.2114, err_share=0, slow_share=0.3684210526
+16:25:37 weights now 100 0
+16:25:37 action [closed-loop] roll back traffic weights to 100/0 (stable/canary)
+16:25:37 record: /tmp/itsmlab6-vf4mgwdd/run-3-rc.3/record/CHANGE.md
+16:25:37 outcome: rolled-back - step 1 (10%): latency burn breached (slow_share=0.3684210526 > 0.1) (16 s)

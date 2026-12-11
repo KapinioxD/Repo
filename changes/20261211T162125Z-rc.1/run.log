@@ -1,0 +1,35 @@
+16:21:25 candidate itsmlab.local/lab6-candidate:b9b1d7a2ae84, stable ghcr.io/swasik/svcdesk-v2-seeded:2.0.0, strategy canary
+16:21:25 config: SLO window 28d; availability 0.995 (max burn 12); latency 0.99 under 0.3s (max burn 10); min_requests 120; interval 5s; timeout 165s; steps 10 30 70 % for 30 25 20 s
+16:21:25 Prometheus http://prometheus:9090; Caddy admin http://edge:2019
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Recreate 
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Recreated 
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Starting 
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Started 
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Waiting 
+ Container itsmlab6-0c9a453f-svcdesk-canary-1 Healthy 
+16:21:26 svcdesk-canary runs itsmlab.local/lab6-candidate:b9b1d7a2ae84
+16:21:26 action [closed-loop] start svcdesk-canary with candidate itsmlab.local/lab6-candidate:b9b1d7a2ae84 at weight 0
+16:21:26 Prometheus: canary target up = 1
+16:21:26 action [read-only] read canary target up status from Prometheus
+16:21:26 weights now 90 10
+16:21:26 action [closed-loop] set traffic weights to 90/10 for canary step 1
+16:21:31 step 1 (10%): no canary search data yet (poll #1, elapsed 5s)
+16:21:31 action [read-only] poll canary search count on step 1 (10%): no data yet
+16:21:36 step 1 (10%): no canary search data yet (poll #2, elapsed 10s)
+16:21:36 action [read-only] poll canary search count on step 1 (10%): no data yet
+16:21:41 step 1 (10%): elapsed=15s/30s req=37.972 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:21:41 action [read-only] evaluate canary SLIs at 10%: req=37.972, err_share=0, slow_share=0
+16:21:46 step 1 (10%): elapsed=20s/30s req=28.988398839883985 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:21:46 action [read-only] evaluate canary SLIs at 10%: req=28.988398839883985, err_share=0, slow_share=0
+16:21:52 step 1 (10%): elapsed=25s/30s req=25.9936880472952 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:21:52 action [read-only] evaluate canary SLIs at 10%: req=25.9936880472952, err_share=0, slow_share=0
+16:21:57 step 1 (10%): elapsed=31s/30s req=25.49414970748537 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:21:57 action [read-only] evaluate canary SLIs at 10%: req=25.49414970748537, err_share=0, slow_share=0
+16:22:02 step 1 (10%): elapsed=36s/30s req=24.000960038401537 err_share=0 (max=0.06) slow_share=0 (max=0.1)
+16:22:02 action [read-only] evaluate canary SLIs at 10%: req=24.000960038401537, err_share=0, slow_share=0
+16:22:07 step 1 (10%): no canary search data yet (poll #1, elapsed 41s)
+16:22:07 action [read-only] poll canary search count on step 1 (10%): no data yet
+16:22:07 weights now 100 0
+16:22:07 action [closed-loop] roll back traffic weights to 100/0 (stable/canary)
+16:22:07 record: /tmp/itsmlab6-vf4mgwdd/run-1-rc.1/record/CHANGE.md
+16:22:07 outcome: rolled-back - step 1 (10%): missing or stalled canary search samples after 41s (possible hang) (42 s)
