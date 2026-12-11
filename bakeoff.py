@@ -102,6 +102,36 @@ def extract_rule_catalog(run: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return catalog
 
 
+def normalize_tool_id(raw_name: str) -> str:
+    name = re.sub(r"\s+", " ", raw_name.strip()).lower()
+    if name.startswith("semgrep"):
+        return "semgrep"
+    if name.startswith("trivy"):
+        return "trivy"
+    if name.startswith("gitleaks"):
+        return "gitleaks"
+    if name.startswith("grype"):
+        return "grype"
+    if name.startswith("osv-scanner") or name.startswith("osv scanner"):
+        return "osv-scanner"
+    if name.startswith("ai-reviewer") or name.startswith("ai reviewer"):
+        return "ai-reviewer"
+    return name.replace(" ", "-")
+
+
+def extract_tool_name(run: dict[str, Any], fallback_stem: str) -> str:
+    tool = run.get("tool") if isinstance(run.get("tool"), dict) else {}
+    driver = tool.get("driver") if isinstance(tool.get("driver"), dict) else {}
+    driver_name = driver.get("name")
+    if isinstance(driver_name, str) and driver_name.strip():
+        return normalize_tool_id(driver_name)
+    extension = tool.get("extension") if isinstance(tool.get("extension"), dict) else {}
+    ext_name = extension.get("name")
+    if isinstance(ext_name, str) and ext_name.strip():
+        return normalize_tool_id(ext_name)
+    return normalize_tool_id(fallback_stem)
+
+
 def load_sarif_from_paths(paths: list[Path], root_name: str = "root") -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
     sarif_files: list[Path] = []
@@ -122,11 +152,13 @@ def load_sarif_from_paths(paths: list[Path], root_name: str = "root") -> list[di
 
         data = json.loads(path.read_text(encoding="utf-8"))
         for run in data.get("runs", []):
-            tool_name = path.stem
+            if not isinstance(run, dict):
+                continue
+            tool_name = extract_tool_name(run, path.stem)
             rule_catalog = extract_rule_catalog(run)
 
             for result in run.get("results", []):
-                if is_suppressed(result):
+                if not isinstance(result, dict) or is_suppressed(result):
                     continue
 
                 rule_id = str(result.get("ruleId", ""))
@@ -333,7 +365,8 @@ def main() -> None:
         elif inp.is_file() and inp.suffix == ".sarif":
             file_stems.append(inp.stem)
 
-    scanners = sorted({f["scanner"] for f in findings} | set(file_stems))
+    detected_scanners = {f["scanner"] for f in findings if f.get("scanner")}
+    scanners = sorted(detected_scanners or {normalize_tool_id(s) for s in file_stems})
     tools: dict[str, Any] = {}
 
     for scanner in scanners:
